@@ -1,0 +1,19 @@
+[
+  {
+    "assignment_id": "assignment-01",
+    "allowed_template": "from typing import Iterable\n",
+    "requirements": [
+      "Наличие функции solve",
+      "Корректная обработка отрицательных чисел",
+      "Пояснение алгоритма в поле text"
+    ]
+  },
+  {
+    "assignment_id": "assignment-02",
+    "allowed_template": "from typing import Sequence\n\ndef transform(items: Sequence[int]) -> list[int]:\n",
+    "requirements": [
+      "Наличие функции transform",
+      "Отсутствие побочных эффектов для входной последовательности"
+    ]
+  }
+]
