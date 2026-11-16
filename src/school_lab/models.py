@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Literal
+from typing import Literal, Protocol
+
+from school_lab.errors import SubmissionError
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +49,15 @@ class Acceptance:
     content_hash: str
 
 
+@dataclass(frozen=True, slots=True)
+class SourceRecord:
+    """Single record yielded by a SubmissionSource with its 1-based line number."""
+
+    line_no: int
+    raw: object = None
+    error: SubmissionError | None = None
+
+
 @dataclass(slots=True)
 class ImportSummary:
     """Aggregated outcome of importing a sequence of submission records."""
@@ -57,3 +68,60 @@ class ImportSummary:
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class Evidence:
+    """Inclusive 1-based line range referencing original submission text or code."""
+
+    submission_id: str
+    field: Literal["text", "code"]
+    start_line: int
+    end_line: int
+
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    """Single machine observation produced by an analyzer."""
+
+    kind: Literal["similarity", "rubric_feedback", "processing_error"]
+    score: float | None
+    evidence: tuple[Evidence, ...]
+    explanation: str
+
+
+@dataclass(frozen=True, slots=True)
+class AnalysisReport:
+    """Immutable report binding analyzer observations to a specific submission and config."""
+
+    report_id: str
+    submission_id: str
+    submission_hash: str
+    analyzer_id: str
+    analyzer_version: str
+    config_hash: str
+    findings: tuple[Finding, ...]
+    created_at: str
+    review_required: bool
+
+
+class SubmissionLookup(Protocol):
+    """Read-only interface providing analyzers access to stored submissions when needed."""
+
+    def get(self, submission_id: str) -> Submission | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class AnalysisContext:
+    """Immutable execution context passed to analyzers."""
+
+    assignment: Assignment
+    config_version: str = "1"
+    submissions: SubmissionLookup | None = field(default=None, compare=False, repr=False)
+
+    def config_payload(self) -> dict[str, object]:
+        """Return canonical configuration data hashed into AnalysisReport.config_hash."""
+        return {
+            "assignment": asdict(self.assignment),
+            "config_version": self.config_version,
+        }

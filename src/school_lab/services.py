@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
-from school_lab.errors import SubmissionError
+from school_lab.analyzers import AnalyzerRegistry, validate_report
+from school_lab.errors import AnalysisFailure, SubmissionError
 from school_lab.hashing import submission_hash
-from school_lab.models import Acceptance, ImportSummary
-from school_lab.parsing import decode_json, parse_submission
+from school_lab.models import (
+    Acceptance,
+    AnalysisContext,
+    AnalysisReport,
+    ImportSummary,
+)
+from school_lab.parsing import parse_submission
 from school_lab.repositories import SubmissionRepository
+from school_lab.sources import SubmissionSource
 
 logger = logging.getLogger(__name__)
 
@@ -48,19 +54,87 @@ class SubmissionService:
         return Acceptance("accepted", submission.submission_id, digest)
 
 
-def import_jsonl_path(path: Path, service: SubmissionService) -> ImportSummary:
-    """Import submissions line by line from a JSONL file, continuing after row errors."""
+def import_source(source: SubmissionSource, service: SubmissionService) -> ImportSummary:
+    """Import records from any SubmissionSource, recording per-line errors without halting."""
     summary = ImportSummary()
-    with path.open("r", encoding="utf-8") as handle:
-        for line_no, line in enumerate(handle, start=1):
+    with source.open() as records:
+        for record in records:
+            if record.error is not None:
+                summary.errors.append(
+                    {"line_no": record.line_no, **record.error.to_dict()}
+                )
+                continue
             try:
-                raw = decode_json(line)
-                result = service.accept(raw)
+                result = service.accept(record.raw)
             except SubmissionError as exc:
-                summary.errors.append({"line_no": line_no, **exc.to_dict()})
+                summary.errors.append({"line_no": record.line_no, **exc.to_dict()})
             else:
                 if result.status == "accepted":
                     summary.accepted.append(result.submission_id)
                 else:
                     summary.duplicate.append(result.submission_id)
     return summary
+
+
+class AnalysisService:
+    """Central analysis orchestrator selecting analyzers purely via AnalyzerRegistry."""
+
+    def __init__(
+        self,
+        repository: SubmissionRepository,
+        registry: AnalyzerRegistry,
+    ) -> None:
+        self.repository = repository
+        self.registry = registry
+
+    def run(
+        self,
+        submission_id: str,
+        analyzer_name: str,
+        context: AnalysisContext,
+    ) -> AnalysisReport:
+        submission = self.repository.get(submission_id)
+        if submission is None:
+            raise AnalysisFailure(
+                f"Сдача {submission_id!r} не найдена; анализ возможен только после приёма"
+            )
+        if submission.assignment_id != context.assignment.assignment_id:
+            raise AnalysisFailure(
+                f"Контекст задания {context.assignment.assignment_id!r} "
+                f"не соответствует заданию сдачи {submission.assignment_id!r}"
+            )
+
+        analyzer = self.registry.create(analyzer_name)
+        try:
+            report = analyzer.analyze(submission, context)
+        except AnalysisFailure:
+            logger.warning(
+                "submission_id=%s analyzer_id=%s status=analysis_failure",
+                submission.submission_id,
+                analyzer.analyzer_id,
+            )
+            raise
+        except Exception as exc:
+            logger.exception(
+                "submission_id=%s analyzer_id=%s status=unexpected_analyzer_error",
+                submission.submission_id,
+                analyzer.analyzer_id,
+            )
+            raise AnalysisFailure(
+                f"Ошибка выполнения анализатора {analyzer.analyzer_id!r}: {exc}"
+            ) from exc
+
+        validate_report(report, submission, context)
+        if (
+            report.analyzer_id != analyzer.analyzer_id
+            or report.analyzer_version != analyzer.analyzer_version
+        ):
+            raise AnalysisFailure("Метаданные отчёта не соответствуют вызванному анализатору")
+
+        logger.info(
+            "submission_id=%s analyzer_id=%s analyzer_version=%s status=success",
+            submission.submission_id,
+            report.analyzer_id,
+            report.analyzer_version,
+        )
+        return report

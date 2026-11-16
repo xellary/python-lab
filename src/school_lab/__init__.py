@@ -1,11 +1,28 @@
+from school_lab.analyzers import (
+    Analyzer,
+    AnalyzerRegistry,
+    LengthAnalyzer,
+    TemplateAnalyzer,
+    build_default_registry,
+    make_report,
+    nonempty_line_numbers,
+    template_ranges,
+    validate_report,
+)
 from school_lab.errors import AnalysisFailure, SubmissionError
-from school_lab.hashing import canonical_json, stable_hash, submission_hash
+from school_lab.hashing import canonical_json, config_hash, stable_hash, submission_hash
 from school_lab.models import (
     Acceptance,
     AIDeclaration,
+    AnalysisContext,
+    AnalysisReport,
     Assignment,
+    Evidence,
+    Finding,
     ImportSummary,
+    SourceRecord,
     Submission,
+    SubmissionLookup,
 )
 from school_lab.parsing import (
     decode_json,
@@ -14,25 +31,46 @@ from school_lab.parsing import (
     parse_submission,
 )
 from school_lab.repositories import InMemorySubmissionRepository, SubmissionRepository
-from school_lab.services import SubmissionService, import_jsonl_path
+from school_lab.services import AnalysisService, SubmissionService, import_source
+from school_lab.sources import InMemorySource, JSONLSource, SubmissionSource
 
 __all__ = [
     "AIDeclaration",
     "Acceptance",
+    "AnalysisContext",
     "AnalysisFailure",
+    "AnalysisReport",
+    "AnalysisService",
+    "Analyzer",
+    "AnalyzerRegistry",
     "Assignment",
+    "Evidence",
+    "Finding",
     "ImportSummary",
+    "InMemorySource",
     "InMemorySubmissionRepository",
+    "JSONLSource",
+    "LengthAnalyzer",
+    "SourceRecord",
     "Submission",
     "SubmissionError",
+    "SubmissionLookup",
     "SubmissionRepository",
     "SubmissionService",
+    "SubmissionSource",
+    "TemplateAnalyzer",
+    "build_default_registry",
     "canonical_json",
+    "config_hash",
     "decode_json",
-    "import_jsonl_path",
+    "import_source",
     "load_assignments",
+    "make_report",
+    "nonempty_line_numbers",
     "parse_assignment",
     "parse_submission",
     "stable_hash",
     "submission_hash",
+    "template_ranges",
+    "validate_report",
 ]

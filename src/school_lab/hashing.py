@@ -4,7 +4,7 @@ from dataclasses import asdict
 import hashlib
 import json
 
-from school_lab.models import Submission
+from school_lab.models import AnalysisContext, Submission
 
 
 def canonical_json(value: object) -> str:
@@ -27,3 +27,8 @@ def stable_hash(value: object) -> str:
 def submission_hash(value: Submission) -> str:
     """Compute the stable SHA-256 digest of a validated immutable Submission."""
     return stable_hash(asdict(value))
+
+
+def config_hash(context: AnalysisContext) -> str:
+    """Compute the stable SHA-256 digest of an AnalysisContext configuration."""
+    return stable_hash(context.config_payload())
