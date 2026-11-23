@@ -1,0 +1,434 @@
+[
+  {
+    "left_id": "c-001",
+    "right_id": "c-002",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "exact_copy"
+  },
+  {
+    "left_id": "c-001",
+    "right_id": "c-003",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "reformatted"
+  },
+  {
+    "left_id": "c-001",
+    "right_id": "c-004",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-002",
+    "right_id": "c-003",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "reformatted"
+  },
+  {
+    "left_id": "c-003",
+    "right_id": "c-004",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-006",
+    "right_id": "c-007",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-006",
+    "right_id": "c-008",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "reformatted"
+  },
+  {
+    "left_id": "c-007",
+    "right_id": "c-008",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-009",
+    "right_id": "c-010",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-016",
+    "right_id": "c-017",
+    "assignment_id": "assignment-02",
+    "split": "tuning",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-001",
+    "right_id": "c-006",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-001",
+    "right_id": "c-009",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-006",
+    "right_id": "c-009",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-004",
+    "right_id": "c-007",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-004",
+    "right_id": "c-010",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-007",
+    "right_id": "c-010",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-016",
+    "right_id": "c-018",
+    "assignment_id": "assignment-02",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-017",
+    "right_id": "c-018",
+    "assignment_id": "assignment-02",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-011",
+    "right_id": "c-012",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-011",
+    "right_id": "c-013",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-001",
+    "right_id": "c-013",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-006",
+    "right_id": "c-013",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-001",
+    "right_id": "c-014",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "syntax_error"
+  },
+  {
+    "left_id": "c-001",
+    "right_id": "c-015",
+    "assignment_id": "assignment-01",
+    "split": "tuning",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "empty_code"
+  },
+  {
+    "left_id": "c-019",
+    "right_id": "c-020",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "exact_copy"
+  },
+  {
+    "left_id": "c-019",
+    "right_id": "c-021",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "reformatted"
+  },
+  {
+    "left_id": "c-019",
+    "right_id": "c-022",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-021",
+    "right_id": "c-022",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-023",
+    "right_id": "c-024",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-023",
+    "right_id": "c-025",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "reformatted"
+  },
+  {
+    "left_id": "c-024",
+    "right_id": "c-025",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-026",
+    "right_id": "c-027",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-028",
+    "right_id": "c-029",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "exact_copy"
+  },
+  {
+    "left_id": "c-034",
+    "right_id": "c-035",
+    "assignment_id": "assignment-02",
+    "split": "evaluation",
+    "derivation_relation": true,
+    "template_only": false,
+    "pair_type": "renamed"
+  },
+  {
+    "left_id": "c-019",
+    "right_id": "c-023",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-019",
+    "right_id": "c-026",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-019",
+    "right_id": "c-028",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-023",
+    "right_id": "c-026",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-023",
+    "right_id": "c-028",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-026",
+    "right_id": "c-028",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-022",
+    "right_id": "c-024",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-022",
+    "right_id": "c-027",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "independent"
+  },
+  {
+    "left_id": "c-030",
+    "right_id": "c-031",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-030",
+    "right_id": "c-032",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-019",
+    "right_id": "c-032",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-023",
+    "right_id": "c-032",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-034",
+    "right_id": "c-036",
+    "assignment_id": "assignment-02",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": true,
+    "pair_type": "template_only"
+  },
+  {
+    "left_id": "c-019",
+    "right_id": "c-033",
+    "assignment_id": "assignment-01",
+    "split": "evaluation",
+    "derivation_relation": false,
+    "template_only": false,
+    "pair_type": "syntax_error"
+  }
+]

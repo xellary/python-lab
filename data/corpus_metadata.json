@@ -1,0 +1,218 @@
+{
+  "c-001": {
+    "family_id": "fam-t1",
+    "origin": "base",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-002": {
+    "family_id": "fam-t1",
+    "origin": "exact_copy",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-003": {
+    "family_id": "fam-t1",
+    "origin": "reformatted",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-004": {
+    "family_id": "fam-t1",
+    "origin": "renamed",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-005": {
+    "family_id": "fam-t1",
+    "origin": "resubmission",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-006": {
+    "family_id": "fam-t2",
+    "origin": "base",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-007": {
+    "family_id": "fam-t2",
+    "origin": "renamed",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-008": {
+    "family_id": "fam-t2",
+    "origin": "reformatted",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-009": {
+    "family_id": "fam-t3",
+    "origin": "base",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-010": {
+    "family_id": "fam-t3",
+    "origin": "renamed",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-011": {
+    "family_id": "fam-t4",
+    "origin": "template_only",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-012": {
+    "family_id": "fam-t4",
+    "origin": "template_only",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-013": {
+    "family_id": "fam-t4",
+    "origin": "template_only",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-014": {
+    "family_id": "fam-t5",
+    "origin": "syntax_error",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-015": {
+    "family_id": "fam-t5",
+    "origin": "empty_code",
+    "split": "tuning",
+    "assignment_id": "assignment-01"
+  },
+  "c-016": {
+    "family_id": "fam-t6",
+    "origin": "base",
+    "split": "tuning",
+    "assignment_id": "assignment-02"
+  },
+  "c-017": {
+    "family_id": "fam-t6",
+    "origin": "renamed",
+    "split": "tuning",
+    "assignment_id": "assignment-02"
+  },
+  "c-018": {
+    "family_id": "fam-t7",
+    "origin": "base",
+    "split": "tuning",
+    "assignment_id": "assignment-02"
+  },
+  "c-019": {
+    "family_id": "fam-e1",
+    "origin": "base",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-020": {
+    "family_id": "fam-e1",
+    "origin": "exact_copy",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-021": {
+    "family_id": "fam-e1",
+    "origin": "reformatted",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-022": {
+    "family_id": "fam-e1",
+    "origin": "renamed",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-023": {
+    "family_id": "fam-e2",
+    "origin": "base",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-024": {
+    "family_id": "fam-e2",
+    "origin": "renamed",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-025": {
+    "family_id": "fam-e2",
+    "origin": "reformatted",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-026": {
+    "family_id": "fam-e3",
+    "origin": "base",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-027": {
+    "family_id": "fam-e3",
+    "origin": "renamed",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-028": {
+    "family_id": "fam-e4",
+    "origin": "base",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-029": {
+    "family_id": "fam-e4",
+    "origin": "exact_copy",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-030": {
+    "family_id": "fam-e5",
+    "origin": "template_only",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-031": {
+    "family_id": "fam-e5",
+    "origin": "template_only",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-032": {
+    "family_id": "fam-e5",
+    "origin": "template_only",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-033": {
+    "family_id": "fam-e6",
+    "origin": "syntax_error",
+    "split": "evaluation",
+    "assignment_id": "assignment-01"
+  },
+  "c-034": {
+    "family_id": "fam-e7",
+    "origin": "base",
+    "split": "evaluation",
+    "assignment_id": "assignment-02"
+  },
+  "c-035": {
+    "family_id": "fam-e7",
+    "origin": "renamed",
+    "split": "evaluation",
+    "assignment_id": "assignment-02"
+  },
+  "c-036": {
+    "family_id": "fam-e8",
+    "origin": "template_only",
+    "split": "evaluation",
+    "assignment_id": "assignment-02"
+  }
+}

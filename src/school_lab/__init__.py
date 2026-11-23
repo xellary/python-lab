@@ -10,6 +10,16 @@ from school_lab.analyzers import (
     validate_report,
 )
 from school_lab.errors import AnalysisFailure, SubmissionError
+from school_lab.features import (
+    ASTFeatureSet,
+    SubmissionFeatures,
+    TokenFeatureSet,
+    extract_ast_features,
+    extract_submission_features,
+    extract_token_features,
+    stream_submission_features,
+    stream_validated_submissions,
+)
 from school_lab.hashing import canonical_json, config_hash, stable_hash, submission_hash
 from school_lab.models import (
     Acceptance,
@@ -32,10 +42,18 @@ from school_lab.parsing import (
 )
 from school_lab.repositories import InMemorySubmissionRepository, SubmissionRepository
 from school_lab.services import AnalysisService, SubmissionService, import_source
+from school_lab.similarity import (
+    SimilarityAnalyzer,
+    SimilarityIndex,
+    SimilarityPair,
+    compare_features,
+    jaccard_similarity,
+)
 from school_lab.sources import InMemorySource, JSONLSource, SubmissionSource
 
 __all__ = [
     "AIDeclaration",
+    "ASTFeatureSet",
     "Acceptance",
     "AnalysisContext",
     "AnalysisFailure",
@@ -51,25 +69,37 @@ __all__ = [
     "InMemorySubmissionRepository",
     "JSONLSource",
     "LengthAnalyzer",
+    "SimilarityAnalyzer",
+    "SimilarityIndex",
+    "SimilarityPair",
     "SourceRecord",
     "Submission",
     "SubmissionError",
+    "SubmissionFeatures",
     "SubmissionLookup",
     "SubmissionRepository",
     "SubmissionService",
     "SubmissionSource",
     "TemplateAnalyzer",
+    "TokenFeatureSet",
     "build_default_registry",
     "canonical_json",
+    "compare_features",
     "config_hash",
     "decode_json",
+    "extract_ast_features",
+    "extract_submission_features",
+    "extract_token_features",
     "import_source",
+    "jaccard_similarity",
     "load_assignments",
     "make_report",
     "nonempty_line_numbers",
     "parse_assignment",
     "parse_submission",
     "stable_hash",
+    "stream_submission_features",
+    "stream_validated_submissions",
     "submission_hash",
     "template_ranges",
     "validate_report",
