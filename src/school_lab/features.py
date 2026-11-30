@@ -91,6 +91,7 @@ def extract_token_features(
     allowed_template: str = "",
     *,
     n: int = 3,
+    digest: str | None = None,
 ) -> TokenFeatureSet:
     if n < 1:
         raise ValueError("n must be >= 1")
@@ -132,7 +133,7 @@ def extract_token_features(
         submission_id=submission.submission_id,
         student_id=submission.student_id,
         assignment_id=submission.assignment_id,
-        submission_hash=submission_hash(submission),
+        submission_hash=submission_hash(submission) if digest is None else digest,
         ngrams=frozenset(ngram_lines.keys()),
         ngram_lines=ngram_lines,
         template_ranges=t_ranges,
@@ -227,6 +228,7 @@ def extract_ast_features(
     allowed_template: str = "",
     *,
     n: int = 3,
+    digest: str | None = None,
 ) -> ASTFeatureSet:
     if n < 1:
         raise ValueError("n must be >= 1")
@@ -234,6 +236,7 @@ def extract_ast_features(
     t_ranges = template_ranges(submission.code, allowed_template)
     template_lines = _covered_lines(t_ranges)
     line_count = len(submission.code.splitlines())
+    sub_digest = submission_hash(submission) if digest is None else digest
 
     try:
         tree = ast.parse(submission.code)
@@ -243,7 +246,7 @@ def extract_ast_features(
             submission_id=submission.submission_id,
             student_id=submission.student_id,
             assignment_id=submission.assignment_id,
-            submission_hash=submission_hash(submission),
+            submission_hash=sub_digest,
             ngrams=frozenset(),
             ngram_lines={},
             template_ranges=t_ranges,
@@ -268,7 +271,7 @@ def extract_ast_features(
         submission_id=submission.submission_id,
         student_id=submission.student_id,
         assignment_id=submission.assignment_id,
-        submission_hash=submission_hash(submission),
+        submission_hash=sub_digest,
         ngrams=frozenset(ngram_lines.keys()),
         ngram_lines=ngram_lines,
         template_ranges=t_ranges,
@@ -282,10 +285,11 @@ def extract_submission_features(
     *,
     n: int = 3,
 ) -> SubmissionFeatures:
+    digest = submission_hash(submission)
     return SubmissionFeatures(
         submission=submission,
-        token=extract_token_features(submission, allowed_template, n=n),
-        ast=extract_ast_features(submission, allowed_template, n=n),
+        token=extract_token_features(submission, allowed_template, n=n, digest=digest),
+        ast=extract_ast_features(submission, allowed_template, n=n, digest=digest),
     )
 
 

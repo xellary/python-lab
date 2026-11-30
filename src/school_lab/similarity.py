@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+import heapq
 from typing import Literal, TypeVar
 
 from school_lab.analyzers import make_report
@@ -31,10 +32,14 @@ class SimilarityPair:
 
 
 def jaccard_similarity(left: frozenset[T], right: frozenset[T]) -> float | None:
-    union_size = len(left | right)
-    if union_size == 0:
+    len_left = len(left)
+    len_right = len(right)
+    if len_left == 0 and len_right == 0:
         return None
-    return len(left & right) / union_size
+    if len_left == 0 or len_right == 0:
+        return 0.0
+    inter = len(left & right)
+    return inter / (len_left + len_right - inter)
 
 
 def _merge_line_spans(spans: Iterable[tuple[int, int]], max_items: int = 5) -> tuple[tuple[int, int], ...]:
@@ -298,6 +303,22 @@ class SimilarityIndex:
             ast_fallback_to_token=ast_fallback_to_token,
         )
 
+    def _fast_score(
+        self,
+        left: SubmissionFeatures,
+        right: SubmissionFeatures,
+        *,
+        method: SimilarityMethod,
+        ast_fallback_to_token: bool,
+    ) -> float | None:
+        if method == "ast":
+            if left.ast.syntax_error is not None or right.ast.syntax_error is not None:
+                if not ast_fallback_to_token:
+                    return None
+                return jaccard_similarity(left.token.ngrams, right.token.ngrams)
+            return jaccard_similarity(left.ast.ngrams, right.ast.ngrams)
+        return jaccard_similarity(left.token.ngrams, right.token.ngrams)
+
     def top_k(
         self,
         submission_id: str,
@@ -312,34 +333,39 @@ class SimilarityIndex:
         target = self._by_id.get(submission_id)
         if target is None:
             raise AnalysisFailure(f"Сдача {submission_id!r} отсутствует в индексе")
+        if k == 0:
+            return []
 
         aid = target.submission.assignment_id
         target_student = target.submission.student_id
-        results: list[SimilarityPair] = []
+        scored_candidates: list[tuple[bool, float, str]] = []
         for other_id in self._by_assignment.get(aid, ()):
             if other_id == submission_id:
                 continue
             other = self._by_id[other_id]
             if other.submission.student_id == target_student:
                 continue
-            results.append(
-                compare_features(
-                    target,
-                    other,
-                    method=method,
-                    threshold=threshold,
-                    ast_fallback_to_token=ast_fallback_to_token,
-                )
+            score = self._fast_score(
+                target,
+                other,
+                method=method,
+                ast_fallback_to_token=ast_fallback_to_token,
             )
-        results.sort(
-            key=lambda pair: (
-                pair.score is not None,
-                pair.score if pair.score is not None else -1.0,
-                pair.right_id,
-            ),
-            reverse=True,
-        )
-        return results[:k]
+            scored_candidates.append(
+                (score is not None, score if score is not None else -1.0, other_id)
+            )
+
+        best_keys = heapq.nlargest(k, scored_candidates)
+        return [
+            compare_features(
+                target,
+                self._by_id[other_id],
+                method=method,
+                threshold=threshold,
+                ast_fallback_to_token=ast_fallback_to_token,
+            )
+            for _, _, other_id in best_keys
+        ]
 
     def all_cross_student_pairs(
         self,

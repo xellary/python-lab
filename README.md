@@ -1,9 +1,9 @@
-# school-lab — ЛР 1: Приём работ и расширяемые анализаторы
+# school-lab — Система приёма и анализа учебных работ
 
 Основа системы онлайн-школы для приёма, строгой валидации, неизменяемого хранения и анализа учебных сдач.
 
 - **Траектория:** Python Core
-- **Уровень:** Основной (Этап А + Этап Б)
+- **Уровень:** Основной (ЛР 1 — ЛР 2)
 - **Требования к среде:** Python 3.12+, только стандартная библиотека (нулевые runtime-зависимости)
 
 ## Структура проекта (`src-layout`)
@@ -14,11 +14,15 @@
 ├── README.md
 ├── AI_USAGE.md
 ├── REPORT.md
+├── REPORT_LAB2.md
 ├── data/
 │   ├── assignments.json          # Спецификации заданий и разрешённые шаблоны
-│   ├── submissions.jsonl         # 12 корректных синтетических сдач
+│   ├── submissions.jsonl         # 12 корректных синтетических сдач (ЛР 1)
 │   ├── invalid_submissions.jsonl # 12 записей с разными ошибками JSON/схемы
-│   └── mixed_submissions.jsonl   # Смешанный файл: валидные, битый JSON, дубликат и конфликт
+│   ├── mixed_submissions.jsonl   # Смешанный файл: валидные, битый JSON, дубликат и конфликт
+│   ├── corpus_submissions.jsonl  # Расширенный корпус из 36 сдач (ЛР 2)
+│   ├── corpus_metadata.json      # Происхождение вариантов, family_id и разбиение tuning/evaluation
+│   └── labeled_pairs.json        # 48 размеченных пар (derivation_relation, template_only)
 ├── src/
 │   └── school_lab/
 │       ├── __init__.py           # Публичный API пакета
@@ -31,14 +35,19 @@
 │       ├── sources.py            # Protocol SubmissionSource + InMemorySource + JSONLSource
 │       ├── analyzers.py          # Protocol Analyzer, validate_report, LengthAnalyzer, TemplateAnalyzer, AnalyzerRegistry
 │       ├── extensions.py         # Дополнительный анализатор AIDeclarationAnalyzer
+│       ├── features.py           # Потоковый конвейер read->validate->features, tokenize 3-граммы и нормализованный AST
+│       ├── similarity.py         # Jaccard, SimilarityIndex (top-k, без self-match), SimilarityAnalyzer
+│       ├── evaluation.py         # Подбор порога на tuning, метрики на evaluation, проверка утечки семейств
 │       ├── services.py           # SubmissionService, import_source, AnalysisService
-│       └── cli.py                # CLI-команды `import` и `analyze`
+│       └── cli.py                # CLI-команды `import`, `analyze` и `evaluate`
 └── tests/
     ├── helpers.py                # Фабрики тестовых данных
     ├── test_parsing.py           # Тесты парсинга, валидации, неизменности, хешей
     ├── test_acceptance.py        # Тесты приёма, дубликатов, конфликтов и CLI import
     ├── test_sources.py           # Контрактные тесты источников и освобождения файла
-    └── test_analyzers.py         # Контрактные тесты анализаторов, границ evidence, реестра и расширения
+    ├── test_analyzers.py         # Контрактные тесты анализаторов, границ evidence, реестра и расширения
+    ├── test_similarity.py        # Тесты корпуса, потокового извлечения признаков, AST и сравнения
+    └── test_evaluation.py        # Тесты оценки качества, утечки семейств и эквивалентности оптимизации
 ```
 
 ## Установка в чистое окружение
@@ -86,6 +95,12 @@ python -m school_lab import data/submissions.jsonl
 school-lab analyze data/submissions.jsonl --assignments data/assignments.json --analyzer all
 school-lab analyze data/submissions.jsonl --assignments data/assignments.json --analyzer length
 school-lab analyze data/submissions.jsonl --assignments data/assignments.json --analyzer template
+```
+
+### 3. Оценка методов сходства на размеченном корпусе (`evaluate`)
+
+```powershell
+school-lab evaluate data/corpus_submissions.jsonl --assignments data/assignments.json --metadata data/corpus_metadata.json --pairs data/labeled_pairs.json
 ```
 
 ## Политика анализаторов
