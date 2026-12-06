@@ -111,6 +111,27 @@ class SubmissionLookup(Protocol):
     def get(self, submission_id: str) -> Submission | None: ...
 
 
+JobStatus = Literal["queued", "running", "succeeded", "failed", "cancelled", "timed_out"]
+
+
+@dataclass(frozen=True, slots=True)
+class AnalysisJob:
+    job_id: str
+    submission_id: str
+    submission_hash: str
+    analyzer_id: str
+    config_hash: str
+    status: JobStatus
+    attempt_no: int
+    created_at: str
+    started_at: str | None = None
+    finished_at: str | None = None
+    idempotency_key: str | None = None
+    report_id: str | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class AnalysisContext:
     """Immutable execution context passed to analyzers."""

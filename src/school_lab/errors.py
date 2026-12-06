@@ -20,3 +20,7 @@ class SubmissionError(Exception):
 
 class AnalysisFailure(Exception):
     """Raised when an analyzer, registry lookup, or report boundary check fails."""
+
+
+class QueueFullError(AnalysisFailure):
+    """Raised when the bounded job queue reaches queue_limit."""
