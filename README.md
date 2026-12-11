@@ -3,7 +3,7 @@
 Основа системы онлайн-школы для приёма, строгой валидации, неизменяемого хранения и анализа учебных сдач.
 
 - **Траектория:** Python Core
-- **Уровень:** Основной (ЛР 1 — ЛР 2)
+- **Уровень:** Основной (ЛР 1 — ЛР 3)
 - **Требования к среде:** Python 3.12+, только стандартная библиотека (нулевые runtime-зависимости)
 
 ## Структура проекта (`src-layout`)
@@ -15,6 +15,7 @@
 ├── AI_USAGE.md
 ├── REPORT.md
 ├── REPORT_LAB2.md
+├── REPORT_LAB3.md
 ├── data/
 │   ├── assignments.json          # Спецификации заданий и разрешённые шаблоны
 │   ├── submissions.jsonl         # 12 корректных синтетических сдач (ЛР 1)
@@ -38,8 +39,10 @@
 │       ├── features.py           # Потоковый конвейер read->validate->features, tokenize 3-граммы и нормализованный AST
 │       ├── similarity.py         # Jaccard, SimilarityIndex (top-k, без self-match), SimilarityAnalyzer
 │       ├── evaluation.py         # Подбор порога на tuning, метрики на evaluation, проверка утечки семейств
+│       ├── executor.py           # BoundedJobExecutor (concurrency_limit, queue_limit, тайм-аут, отмена) и ControllableAnalyzer
+│       ├── storage.py            # Protocol LabStorage, InMemoryLabStorage и SQLiteLabStorage (транзакции, idempotency_key)
 │       ├── services.py           # SubmissionService, import_source, AnalysisService
-│       └── cli.py                # CLI-команды `import`, `analyze` и `evaluate`
+│       └── cli.py                # CLI-команды `import`, `submit`, `analyze`, `status`, `report` и `evaluate`
 └── tests/
     ├── helpers.py                # Фабрики тестовых данных
     ├── test_parsing.py           # Тесты парсинга, валидации, неизменности, хешей
@@ -47,7 +50,9 @@
     ├── test_sources.py           # Контрактные тесты источников и освобождения файла
     ├── test_analyzers.py         # Контрактные тесты анализаторов, границ evidence, реестра и расширения
     ├── test_similarity.py        # Тесты корпуса, потокового извлечения признаков, AST и сравнения
-    └── test_evaluation.py        # Тесты оценки качества, утечки семейств и эквивалентности оптимизации
+    ├── test_evaluation.py        # Тесты оценки качества, утечки семейств и эквивалентности оптимизации
+    ├── test_executor.py          # Детерминированные тесты лимитов, очереди, отмены и тайм-аутов
+    └── test_storage.py           # Контрактные тесты in-memory/SQLite, rollback, идемпотентности и CLI между процессами
 ```
 
 ## Установка в чистое окружение
@@ -101,6 +106,15 @@ school-lab analyze data/submissions.jsonl --assignments data/assignments.json --
 
 ```powershell
 school-lab evaluate data/corpus_submissions.jsonl --assignments data/assignments.json --metadata data/corpus_metadata.json --pairs data/labeled_pairs.json
+```
+
+### 4. Пакетное выполнение и сохранение состояния в SQLite (`submit`, `analyze --db`, `status`, `report`)
+
+```powershell
+school-lab submit data/submissions.jsonl --db state.db
+school-lab analyze --db state.db --assignments data/assignments.json --submission-id sub-001 --analyzer length --idempotency-key key-1
+school-lab status --db state.db --submission-id sub-001
+school-lab report --db state.db --submission-id sub-001
 ```
 
 ## Политика анализаторов

@@ -67,6 +67,7 @@ from school_lab.similarity import (
     jaccard_similarity,
 )
 from school_lab.sources import InMemorySource, JSONLSource, SubmissionSource
+from school_lab.storage import InMemoryLabStorage, LabStorage, SQLiteLabStorage
 
 __all__ = [
     "AIDeclaration",
@@ -87,14 +88,17 @@ __all__ = [
     "Evidence",
     "Finding",
     "ImportSummary",
+    "InMemoryLabStorage",
     "InMemorySource",
     "InMemorySubmissionRepository",
     "JSONLSource",
     "JobStatus",
+    "LabStorage",
     "LabeledPair",
     "LengthAnalyzer",
     "MethodEvaluation",
     "QueueFullError",
+    "SQLiteLabStorage",
     "SimilarityAnalyzer",
     "SimilarityIndex",
     "SimilarityPair",
