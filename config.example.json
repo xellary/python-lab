@@ -1,0 +1,16 @@
+{
+  "database_path": "state.db",
+  "assignments_path": "data/assignments.json",
+  "analyzers": ["length", "template"],
+  "executor": {
+    "concurrency_limit": 3,
+    "queue_limit": 64,
+    "job_timeout_sec": 5.0
+  },
+  "retry_policy": {
+    "max_attempts": 3,
+    "base_backoff_sec": 0.05,
+    "max_backoff_sec": 1.0,
+    "jitter_ratio": 0.2
+  }
+}

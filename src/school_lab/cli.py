@@ -18,11 +18,19 @@ from school_lab.executor import run_batch_jobs
 from school_lab.features import stream_submission_features
 from school_lab.models import AnalysisContext
 from school_lab.parsing import load_assignments
+from school_lab.reliability import (
+    ReliablePipelineRunner,
+    RetryPolicy,
+    StructuredEventLogger,
+    build_diagnostic_report,
+    build_student_feedback,
+    record_teacher_decision,
+)
 from school_lab.repositories import InMemorySubmissionRepository
 from school_lab.services import AnalysisService, SubmissionService, import_source
 from school_lab.similarity import SimilarityIndex
 from school_lab.sources import JSONLSource
-from school_lab.storage import SQLiteLabStorage
+from school_lab.storage import SQLiteLabStorage, restore_sqlite_backup
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -93,6 +101,66 @@ def build_parser() -> argparse.ArgumentParser:
     eval_cmd.add_argument("--assignments", type=Path, required=True, help="Путь к assignments.json")
     eval_cmd.add_argument("--metadata", type=Path, required=True, help="Путь к corpus_metadata.json")
     eval_cmd.add_argument("--pairs", type=Path, required=True, help="Путь к labeled_pairs.json")
+
+    pipe_cmd = subcommands.add_parser(
+        "run-pipeline",
+        help="Запустить или возобновить устойчивый CLI-конвейер по SQLite-журналу",
+    )
+    pipe_cmd.add_argument("path", type=Path, nargs="?", default=None, help="Необязательный JSONL для предварительного импорта")
+    pipe_cmd.add_argument("--db", type=Path, required=True, help="Путь к файлу SQLite")
+    pipe_cmd.add_argument("--assignments", type=Path, required=True, help="Путь к assignments.json")
+    pipe_cmd.add_argument("--analyzer", default="all", help="Имя анализатора (length, template или all)")
+    pipe_cmd.add_argument("--max-attempts", type=int, default=3, help="Максимум попыток для transient-ошибок")
+    pipe_cmd.add_argument("--correlation-id", default=None, help="Идентификатор корреляции для структурированных логов")
+
+    diag_cmd = subcommands.add_parser(
+        "diagnostics",
+        help="Вывести диагностический отчёт по заданиям и попыткам из SQLite",
+    )
+    diag_cmd.add_argument("--db", type=Path, required=True, help="Путь к файлу SQLite")
+
+    decide_cmd = subcommands.add_parser(
+        "decide",
+        help="Сохранить ручное решение преподавателя (TeacherDecision) по отчёту",
+    )
+    decide_cmd.add_argument("--db", type=Path, required=True, help="Путь к файлу SQLite")
+    decide_cmd.add_argument("--report-id", required=True, help="Идентификатор отчёта AnalysisReport")
+    decide_cmd.add_argument("--teacher-id", required=True, help="Идентификатор преподавателя")
+    decide_cmd.add_argument(
+        "--outcome",
+        required=True,
+        choices=["no_issue", "needs_clarification", "policy_violation"],
+        help="Итоговое решение преподавателя",
+    )
+    decide_cmd.add_argument("--rationale", default="", help="Обоснование решения (обязательно при policy_violation)")
+
+    decisions_cmd = subcommands.add_parser(
+        "decisions",
+        help="Показать историю преподавательских решений по отчёту",
+    )
+    decisions_cmd.add_argument("--db", type=Path, required=True, help="Путь к файлу SQLite")
+    decisions_cmd.add_argument("--report-id", default=None, help="Фильтр по report_id")
+
+    feedback_cmd = subcommands.add_parser(
+        "feedback",
+        help="Показать студенческий отчёт и разрешённую обратную связь преподавателя",
+    )
+    feedback_cmd.add_argument("--db", type=Path, required=True, help="Путь к файлу SQLite")
+    feedback_cmd.add_argument("--submission-id", required=True, help="Идентификатор сдачи")
+
+    backup_cmd = subcommands.add_parser(
+        "backup",
+        help="Создать резервную копию SQLite-базы",
+    )
+    backup_cmd.add_argument("--db", type=Path, required=True, help="Исходный файл SQLite")
+    backup_cmd.add_argument("--out", type=Path, required=True, help="Путь к файлу резервной копии")
+
+    restore_cmd = subcommands.add_parser(
+        "restore",
+        help="Восстановить SQLite-базу из резервной копии",
+    )
+    restore_cmd.add_argument("--backup", type=Path, required=True, help="Файл резервной копии")
+    restore_cmd.add_argument("--db", type=Path, required=True, help="Целевой файл SQLite")
     return parser
 
 
@@ -389,6 +457,159 @@ def _run_report(
     return 0
 
 
+def _run_pipeline(
+    path: Path | None,
+    db_path: Path,
+    assignments_path: Path,
+    analyzer_option: str,
+    max_attempts: int,
+    correlation_id: str | None,
+) -> int:
+    try:
+        assignments = load_assignments(assignments_path)
+    except (OSError, UnicodeError, SubmissionError) as exc:
+        print(
+            json.dumps({"code": "source_unavailable", "message": str(exc)}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 2
+
+    registry = build_default_registry()
+    analyzer_names = registry.names() if analyzer_option == "all" else (analyzer_option,)
+    event_logger = StructuredEventLogger(stream=sys.stderr)
+    policy = RetryPolicy(max_attempts=max_attempts, base_backoff_sec=0.02, max_backoff_sec=0.2)
+
+    with SQLiteLabStorage(db_path) as storage:
+        if path is not None:
+            try:
+                import_source(JSONLSource(path), SubmissionService(storage))
+            except (OSError, UnicodeError) as exc:
+                print(
+                    json.dumps({"code": "source_unavailable", "message": str(exc)}, ensure_ascii=False),
+                    file=sys.stderr,
+                )
+                return 2
+
+        items: list[tuple[str, str, AnalysisContext]] = []
+        for sub in storage.list_submissions():
+            assignment = assignments.get(sub.assignment_id)
+            if assignment is None:
+                continue
+            ctx = AnalysisContext(assignment=assignment, submissions=storage)
+            for name in analyzer_names:
+                items.append((sub.submission_id, name, ctx))
+
+        runner = ReliablePipelineRunner(
+            storage,
+            registry,
+            retry_policy=policy,
+            event_logger=event_logger,
+        )
+        result = runner.run(items, correlation_id=correlation_id)
+
+    print(json.dumps(asdict(result), ensure_ascii=False))
+    return 1 if result.failed_jobs else 0
+
+
+def _run_diagnostics(db_path: Path) -> int:
+    if not db_path.exists():
+        print(
+            json.dumps({"code": "source_unavailable", "message": f"База {db_path} не найдена"}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 2
+    with SQLiteLabStorage(db_path) as storage:
+        report = build_diagnostic_report(storage)
+    print(json.dumps(report, ensure_ascii=False))
+    return 0
+
+
+def _run_decide(
+    db_path: Path,
+    report_id: str,
+    teacher_id: str,
+    outcome: str,
+    rationale: str,
+) -> int:
+    if not db_path.exists():
+        print(
+            json.dumps({"code": "source_unavailable", "message": f"База {db_path} не найдена"}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        with SQLiteLabStorage(db_path) as storage:
+            decision = record_teacher_decision(
+                storage,
+                report_id=report_id,
+                teacher_id=teacher_id,
+                outcome=outcome,  # type: ignore[arg-type]
+                rationale=rationale,
+            )
+    except (SubmissionError, AnalysisFailure) as exc:
+        err = exc.to_dict() if isinstance(exc, SubmissionError) else {"code": "decision_error", "message": str(exc)}
+        print(json.dumps(err, ensure_ascii=False), file=sys.stderr)
+        return 1
+    print(json.dumps(asdict(decision), ensure_ascii=False))
+    return 0
+
+
+def _run_decisions(db_path: Path, report_id: str | None) -> int:
+    if not db_path.exists():
+        print(
+            json.dumps({"code": "source_unavailable", "message": f"База {db_path} не найдена"}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 2
+    with SQLiteLabStorage(db_path) as storage:
+        decisions = storage.list_teacher_decisions(report_id=report_id)
+    print(json.dumps({"decisions": [asdict(d) for d in decisions]}, ensure_ascii=False))
+    return 0
+
+
+def _run_feedback(db_path: Path, submission_id: str) -> int:
+    if not db_path.exists():
+        print(
+            json.dumps({"code": "source_unavailable", "message": f"База {db_path} не найдена"}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        with SQLiteLabStorage(db_path) as storage:
+            payload = build_student_feedback(storage, submission_id)
+    except AnalysisFailure as exc:
+        print(json.dumps({"code": "not_found", "message": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    print(json.dumps(payload, ensure_ascii=False))
+    return 0
+
+
+def _run_backup(db_path: Path, out_path: Path) -> int:
+    if not db_path.exists():
+        print(
+            json.dumps({"code": "source_unavailable", "message": f"База {db_path} не найдена"}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 2
+    with SQLiteLabStorage(db_path) as storage:
+        saved = storage.backup_to(out_path)
+    print(json.dumps({"status": "backed_up", "backup_path": str(saved)}, ensure_ascii=False))
+    return 0
+
+
+def _run_restore(backup_path: Path, db_path: Path) -> int:
+    try:
+        restored = restore_sqlite_backup(backup_path, db_path)
+    except (OSError, FileNotFoundError) as exc:
+        print(
+            json.dumps({"code": "source_unavailable", "message": str(exc)}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 2
+    print(json.dumps({"status": "restored", "database_path": str(restored)}, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run CLI and return explicit exit code (0=ok, 1=row/analysis errors, 2=source error)."""
     parser = build_parser()
@@ -424,6 +645,27 @@ def main(argv: list[str] | None = None) -> int:
         return _run_report(args.db, args.job_id, args.report_id, args.submission_id)
     if args.command == "evaluate":
         return _run_evaluate(args.path, args.assignments, args.metadata, args.pairs)
+    if args.command == "run-pipeline":
+        return _run_pipeline(
+            args.path,
+            args.db,
+            args.assignments,
+            args.analyzer,
+            args.max_attempts,
+            args.correlation_id,
+        )
+    if args.command == "diagnostics":
+        return _run_diagnostics(args.db)
+    if args.command == "decide":
+        return _run_decide(args.db, args.report_id, args.teacher_id, args.outcome, args.rationale)
+    if args.command == "decisions":
+        return _run_decisions(args.db, args.report_id)
+    if args.command == "feedback":
+        return _run_feedback(args.db, args.submission_id)
+    if args.command == "backup":
+        return _run_backup(args.db, args.out)
+    if args.command == "restore":
+        return _run_restore(args.backup, args.db)
     return 2
 
 

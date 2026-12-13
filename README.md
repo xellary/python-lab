@@ -3,7 +3,7 @@
 Основа системы онлайн-школы для приёма, строгой валидации, неизменяемого хранения и анализа учебных сдач.
 
 - **Траектория:** Python Core
-- **Уровень:** Основной (ЛР 1 — ЛР 3)
+- **Уровень:** Основной (ЛР 1 — ЛР 4, релиз `1.0.0`)
 - **Требования к среде:** Python 3.12+, только стандартная библиотека (нулевые runtime-зависимости)
 
 ## Структура проекта (`src-layout`)
@@ -11,11 +11,13 @@
 ```text
 .
 ├── pyproject.toml
+├── config.example.json
 ├── README.md
 ├── AI_USAGE.md
 ├── REPORT.md
 ├── REPORT_LAB2.md
 ├── REPORT_LAB3.md
+├── REPORT_LAB4.md
 ├── data/
 │   ├── assignments.json          # Спецификации заданий и разрешённые шаблоны
 │   ├── submissions.jsonl         # 12 корректных синтетических сдач (ЛР 1)
@@ -40,9 +42,10 @@
 │       ├── similarity.py         # Jaccard, SimilarityIndex (top-k, без self-match), SimilarityAnalyzer
 │       ├── evaluation.py         # Подбор порога на tuning, метрики на evaluation, проверка утечки семейств
 │       ├── executor.py           # BoundedJobExecutor (concurrency_limit, queue_limit, тайм-аут, отмена) и ControllableAnalyzer
-│       ├── storage.py            # Protocol LabStorage, InMemoryLabStorage и SQLiteLabStorage (транзакции, idempotency_key)
+│       ├── storage.py            # Protocol LabStorage, InMemoryLabStorage и SQLiteLabStorage (транзакции, idempotency_key, backup/restore)
+│       ├── reliability.py        # RetryPolicy, StructuredEventLogger, ReliablePipelineRunner, диагностика, TeacherDecision/feedback
 │       ├── services.py           # SubmissionService, import_source, AnalysisService
-│       └── cli.py                # CLI-команды `import`, `submit`, `analyze`, `status`, `report` и `evaluate`
+│       └── cli.py                # CLI-команды `import`, `submit`, `analyze`, `status`, `report`, `evaluate`, `run-pipeline`, `diagnostics`, `decide`, `decisions`, `feedback`, `backup`, `restore`
 └── tests/
     ├── helpers.py                # Фабрики тестовых данных
     ├── test_parsing.py           # Тесты парсинга, валидации, неизменности, хешей
@@ -52,7 +55,9 @@
     ├── test_similarity.py        # Тесты корпуса, потокового извлечения признаков, AST и сравнения
     ├── test_evaluation.py        # Тесты оценки качества, утечки семейств и эквивалентности оптимизации
     ├── test_executor.py          # Детерминированные тесты лимитов, очереди, отмены и тайм-аутов
-    └── test_storage.py           # Контрактные тесты in-memory/SQLite, rollback, идемпотентности и CLI между процессами
+    ├── test_storage.py           # Контрактные тесты in-memory/SQLite, rollback, идемпотентности и CLI между процессами
+    ├── test_reliability.py       # Тесты permanent/transient повторов, crash в двух точках, восстановления и логов
+    └── test_release.py           # Тесты TeacherDecision, сквозного CLI-сценария, backup/restore и нового plugin
 ```
 
 ## Установка в чистое окружение
@@ -62,7 +67,7 @@
 ```powershell
 python -m pip wheel --no-build-isolation --no-deps . -w dist
 python -m venv .venv
-.\.venv\Scripts\python -m pip install --no-deps dist\school_lab-0.1.0-py3-none-any.whl
+.\.venv\Scripts\python -m pip install --no-deps dist\school_lab-1.0.0-py3-none-any.whl
 ```
 
 ### Обычная установка (при наличии доступа к PyPI)
@@ -116,6 +121,30 @@ school-lab analyze --db state.db --assignments data/assignments.json --submissio
 school-lab status --db state.db --submission-id sub-001
 school-lab report --db state.db --submission-id sub-001
 ```
+
+### 5. Устойчивый конвейер, ручной разбор и резервное копирование SQLite
+
+```powershell
+school-lab run-pipeline data/submissions.jsonl --db state.db --assignments data/assignments.json --analyzer all
+school-lab diagnostics --db state.db
+school-lab decide --db state.db --report-id <report_id> --teacher-id teacher-01 --outcome no_issue --rationale "Замечаний нет"
+school-lab decisions --db state.db --report-id <report_id>
+school-lab feedback --db state.db --submission-id sub-003
+school-lab backup --db state.db --out backup.db
+school-lab restore --backup backup.db --db restored.db
+```
+
+## Plugin API
+
+Любой пользовательский анализатор реализует структурный контракт `Analyzer` (`Protocol`):
+- свойства/атрибуты `analyzer_id: str` и `analyzer_version: str`;
+- метод `analyze(self, submission: Submission, context: AnalysisContext) -> AnalysisReport`, возвращающий отчёт через `make_report(...)` с корректными 1-based диапазонами `Evidence`.
+
+Подключение выполняется через `AnalyzerRegistry.register(name, factory)` без изменения `AnalysisService` и `ReliablePipelineRunner`. Анализатор не принимает решений преподавателя (`TeacherDecision`) и не исполняет сдаваемый код.
+
+## Схема данных SQLite
+
+`SQLiteLabStorage` использует таблицы `submissions`, `jobs` (`UNIQUE(idempotency_key)`), `job_attempts`, `reports` (`UNIQUE(job_id)`) и `teacher_decisions` с включёнными `PRAGMA foreign_keys = ON` и `WAL`. Пример параметров запуска приведён в `config.example.json`.
 
 ## Политика анализаторов
 

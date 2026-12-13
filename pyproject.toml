@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "school-lab"
-version = "0.1.0"
-description = "Online school submission intake, validation, and extensible analyzers (Lab 1 - Python Core)"
+version = "1.0.0"
+description = "Online school submission intake, similarity analysis, bounded execution, and review CLI"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []

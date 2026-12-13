@@ -1,20 +1,39 @@
 # Отчёт по лабораторной работе № 1
 
-Работа выполнена по траектории Python Core (основной уровень, этапы А и Б) в среде Python 3.12.3 (Windows PowerShell 5.1) без сторонних runtime-зависимостей. Промежуточный результат отмечен тегом `lab-1-stage-a`, итоговый — `lab-1`.
+Работа выполнена по траектории Python Core (основной уровень, этапы А и Б) в среде Python 3.12.3 без сторонних runtime-зависимостей.
+
+Промежуточный результат отмечен тегом `lab-1-stage-a`, итоговый — `lab-1`.
 
 ## Выполненные требования
 
-На этапе А собран устанавливаемый пакет в `src-layout` (`pyproject.toml`, `src/school_lab/`). Доменные модели (`Submission`, `AIDeclaration`, `Assignment`) описаны через `@dataclass(frozen=True, slots=True)`. В `parsing.py` реализованы строгий разбор JSON (`decode_json` отклоняет повтор ключей, `NaN` и `Infinity`) и валидация схемы (`parse_submission` проверяет обязательные поля, часовой пояс ISO 8601, запрет `bool` в `schema_version`, неизвестные поля и `ai_declaration`, не изменяя входной словарь). Ошибки возвращаются через `SubmissionError(code, field, message)` с различением `invalid_json`, `schema_error`, `unsupported_version` и `conflict`. Повторный `submission_id` с тем же SHA-256 возвращает `duplicate`, а с другим содержимым — `conflict` без перезаписи исходной записи в `InMemorySubmissionRepository`. CLI-команда `school-lab import` обрабатывает JSONL построчно, продолжает работу при ошибке в строке и выводит JSON с `accepted`, `duplicate` и `errors` (включая `line_no`).
+На этапе А реализованы:
+- устанавливаемый пакет в `src-layout` (`pyproject.toml`, `src/school_lab/`);
+- неизменяемые модели `Submission`, `AIDeclaration`, `Assignment` (`@dataclass(frozen=True, slots=True)`);
+- строгий разбор JSON (`decode_json` отклоняет повтор ключей, `NaN` и `Infinity`) и валидация схемы (`parse_submission` проверяет обязательные поля, часовой пояс ISO 8601, запрет `bool` в `schema_version`, неизвестные поля и `ai_declaration` без изменения входа);
+- структурированная ошибка `SubmissionError(code, field, message)` с различением `invalid_json`, `schema_error`, `unsupported_version` и `conflict`;
+- дедупликация (`duplicate`) по SHA-256 и отказ при `conflict` без перезаписи исходной записи в `InMemorySubmissionRepository`;
+- CLI-команда `school-lab import`, которая обрабатывает JSONL построчно, продолжает работу при ошибке в строке и выводит JSON с `accepted`, `duplicate` и `errors` (включая `line_no`).
 
-На этапе Б добавлены `Analyzer` (`Protocol`), `AnalysisContext`, `AnalysisReport` (с `analyzer_id`, `analyzer_version` и `config_hash`), пограничная проверка `validate_report` и два анализатора: `LengthAnalyzer` (`rubric_feedback`, `score=None`, ссылки на исходные строки) и `TemplateAnalyzer` (`similarity`, `score=None`, пояснение о допустимости разрешённого шаблона). Реализованы два источника через `SubmissionSource` (`InMemorySource` и `JSONLSource` с контекстным менеджером), явный реестр фабрик `AnalyzerRegistry` и `AnalysisService` без ветвления по классам. Общие контрактные тесты (`SourceContractMixin`, `AnalyzerContractMixin`) проверяют оба источника и все анализаторы, включая подключение третьего анализатора `AIDeclarationAnalyzer` (`extensions.py`) без изменения `AnalysisService`.
+На этапе Б добавлены:
+- контракты `Analyzer` (`Protocol`), `AnalysisContext`, `AnalysisReport` (`analyzer_id`, `analyzer_version`, `config_hash`) и пограничная проверка `validate_report`;
+- `LengthAnalyzer` (`rubric_feedback`, `score=None`, ссылки на исходные строки) и `TemplateAnalyzer` (`similarity`, `score=None`, пояснение о допустимости разрешённого шаблона);
+- два взаимозаменяемых источника через `SubmissionSource` (`InMemorySource` и `JSONLSource` с контекстным менеджером);
+- явный реестр фабрик `AnalyzerRegistry` и `AnalysisService` без ветвления по классам;
+- общие контрактные тесты (`SourceContractMixin`, `AnalyzerContractMixin`) и подключение третьего анализатора `AIDeclarationAnalyzer` (`extensions.py`) без правки `AnalysisService`.
 
 ## Архитектурные решения
 
-Вместо наследования от `ABC` использован `typing.Protocol`. `ABC` задаёт номинальную иерархию и обязывает реализации наследоваться от базового класса, а `Protocol` описывает структурный контракт — достаточно реализовать нужные методы и свойства. Поскольку `Protocol` проверяется статически и не гарантирует поведения во время выполнения, инварианты дополнительно проверяются контрактными тестами и функцией `validate_report`.
+Вместо наследования от `ABC` использован `typing.Protocol`. `ABC` задаёт номинальную иерархию и связывает реализации с базовым классом, а `Protocol` описывает структурный контракт — достаточно реализовать нужные методы.
 
-Аннотации типов в Python не выполняют runtime-проверку (например, `bool` наследуется от `int`, а `bool("false")` даёт `True`), поэтому внешние данные валидируются явно в `parsing.py`, а отчёты анализаторов — на выходе `AnalysisService.run`. Пользователь CLI получает структурированный JSON в `stdout` (код `0` при полном успехе, `1` при ошибках отдельных строк) и JSON-ошибку в `stderr` при недоступности файла (код `2`); исходный код студентов в логи не записывается.
+Так как `Protocol` проверяется статически и не гарантирует поведения в рантайме, инварианты дополнительно контролируются контрактными тестами и функцией `validate_report`.
 
-Файловым ресурсом владеет контекстный менеджер `JSONLSource.open()`, который гарантированно закрывает дескриптор в `__exit__` при полном чтении, раннем `break` и исключении потребителя (само исключение не подавляется). Неизменяемость моделей обеспечивается `frozen=True, slots=True` и кортежами вместо списков; для устойчивого отпечатка вместо рандомизируемого `hash()` используется `SHA-256` от канонического UTF-8 JSON (`sort_keys=True`, `separators=(",", ":")`).
+Аннотации типов в Python не проверяются во время выполнения (`bool` наследуется от `int`, а `bool("false")` даёт `True`), поэтому внешние данные валидируются явно в `parsing.py`, а отчёты анализаторов — в `AnalysisService.run`.
+
+Пользователь CLI видит структурированный JSON в `stdout` (код `0` при успехе, `1` при ошибках отдельных строк) и JSON-ошибку в `stderr` при недоступности файла (код `2`). Исходный код студентов в логи не записывается.
+
+Файловым ресурсом владеет контекстный менеджер `JSONLSource.open()`: он закрывает дескриптор в `__exit__` при полном чтении, раннем `break` и исключении потребителя (само исключение не подавляется).
+
+Модели объявлены с `frozen=True, slots=True`, а коллекции — кортежами. Вместо непостоянного встроенного `hash()` используется `SHA-256` от канонического UTF-8 JSON (`sort_keys=True`, `separators=(",", ":")`).
 
 ## Проверка и примеры запуска
 
@@ -50,4 +69,7 @@ python -m venv .venv_clean
 
 ## Известные ограничения
 
-Состояние `InMemorySubmissionRepository` существует только в рамках одного процесса и теряется после завершения CLI. Последовательность `get` → `add` не атомарна при многопоточном доступе (конкурентная обработка относится к ЛР 3), а импорт атомарен на уровне одной строки. `TemplateAnalyzer` выполняет только точное построчное сравнение без нечёткого сходства, `validate_report` не изолирует сторонний плагин на уровне ОС, а в `JSONLSource` не задан лимит длины одной строки.
+- Состояние `InMemorySubmissionRepository` хранится только в рамках одного процесса и теряется после завершения CLI.
+- Последовательность `get` → `add` не атомарна при многопоточном доступе (конкурентная обработка вынесена в ЛР 3), а импорт атомарен на уровне одной строки.
+- `TemplateAnalyzer` выполняет только точное построчное сравнение без нечёткого сходства.
+- `validate_report` не изолирует сторонний плагин на уровне ОС, а в `JSONLSource` не задан лимит длины одной строки.
