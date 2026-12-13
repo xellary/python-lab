@@ -14,11 +14,37 @@ from school_lab.models import (
     AIDeclaration,
     AnalysisJob,
     AnalysisReport,
+    DecisionOutcome,
     Evidence,
     Finding,
+    JobAttemptRecord,
     JobStatus,
     Submission,
+    TeacherDecision,
 )
+
+VALID_DECISION_OUTCOMES: frozenset[str] = frozenset(
+    {"no_issue", "needs_clarification", "policy_violation"}
+)
+
+
+def validate_teacher_decision(decision: TeacherDecision) -> None:
+    if not isinstance(decision.teacher_id, str) or not decision.teacher_id.strip():
+        raise SubmissionError("schema_error", "teacher_id", "Идентификатор преподавателя обязателен")
+    if decision.outcome not in VALID_DECISION_OUTCOMES:
+        raise SubmissionError(
+            "schema_error",
+            "outcome",
+            f"Недопустимый outcome: {decision.outcome!r}",
+        )
+    if not isinstance(decision.rationale, str):
+        raise SubmissionError("schema_error", "rationale", "Поле rationale должно быть строкой")
+    if decision.outcome == "policy_violation" and not decision.rationale.strip():
+        raise SubmissionError(
+            "schema_error",
+            "rationale",
+            "При outcome='policy_violation' требуется непустое обоснование rationale",
+        )
 
 
 def _utc_now_iso() -> str:
@@ -94,6 +120,21 @@ class LabStorage(Protocol):
 
     def recover_incomplete_jobs(self) -> list[AnalysisJob]: ...
 
+    def record_attempt(self, attempt: JobAttemptRecord) -> None: ...
+
+    def list_attempts(self, job_id: str | None = None) -> list[JobAttemptRecord]: ...
+
+    def find_succeeded_job(
+        self,
+        submission_id: str,
+        analyzer_id: str,
+        config_hash: str,
+    ) -> AnalysisJob | None: ...
+
+    def add_teacher_decision(self, decision: TeacherDecision) -> TeacherDecision: ...
+
+    def list_teacher_decisions(self, report_id: str | None = None) -> list[TeacherDecision]: ...
+
     def close(self) -> None: ...
 
 
@@ -106,6 +147,8 @@ class InMemoryLabStorage:
         self._idempotency: dict[str, str] = {}
         self._reports: dict[str, AnalysisReport] = {}
         self._report_by_job: dict[str, str] = {}
+        self._attempts: list[JobAttemptRecord] = []
+        self._decisions: list[TeacherDecision] = []
 
     def __enter__(self) -> InMemoryLabStorage:
         return self
@@ -216,6 +259,9 @@ class InMemoryLabStorage:
             current = self._jobs.get(job_id)
             if current is None:
                 raise AnalysisFailure(f"Задание {job_id!r} не найдено")
+            existing_rid = self._report_by_job.get(job_id)
+            if existing_rid is not None and current.status == "succeeded":
+                return current, self._reports[existing_rid]
             if report.report_id in self._reports:
                 raise AnalysisFailure(f"Отчёт {report.report_id!r} уже сохранён")
 
@@ -276,6 +322,48 @@ class InMemoryLabStorage:
                     self._jobs[jid] = updated
                     recovered.append(updated)
             return recovered
+
+    def record_attempt(self, attempt: JobAttemptRecord) -> None:
+        with self._lock:
+            self._attempts.append(attempt)
+
+    def list_attempts(self, job_id: str | None = None) -> list[JobAttemptRecord]:
+        with self._lock:
+            if job_id is not None:
+                return [a for a in self._attempts if a.job_id == job_id]
+            return list(self._attempts)
+
+    def find_succeeded_job(
+        self,
+        submission_id: str,
+        analyzer_id: str,
+        config_hash: str,
+    ) -> AnalysisJob | None:
+        with self._lock:
+            for jid in self._job_order:
+                job = self._jobs[jid]
+                if (
+                    job.submission_id == submission_id
+                    and job.analyzer_id == analyzer_id
+                    and job.config_hash == config_hash
+                    and job.status == "succeeded"
+                ):
+                    return job
+            return None
+
+    def add_teacher_decision(self, decision: TeacherDecision) -> TeacherDecision:
+        validate_teacher_decision(decision)
+        with self._lock:
+            if decision.report_id not in self._reports:
+                raise AnalysisFailure(f"Отчёт {decision.report_id!r} не найден")
+            self._decisions.append(decision)
+            return decision
+
+    def list_teacher_decisions(self, report_id: str | None = None) -> list[TeacherDecision]:
+        with self._lock:
+            if report_id is not None:
+                return [d for d in self._decisions if d.report_id == report_id]
+            return list(self._decisions)
 
 
 class SQLiteLabStorage:
@@ -350,6 +438,29 @@ class SQLiteLabStorage:
                     findings_json TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     review_required INTEGER NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS job_attempts (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    job_id TEXT NOT NULL REFERENCES jobs(job_id),
+                    attempt_no INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    duration_ms REAL NOT NULL,
+                    error_code TEXT,
+                    error_message TEXT,
+                    analyzer_version TEXT NOT NULL,
+                    correlation_id TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS teacher_decisions (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    decision_id TEXT UNIQUE NOT NULL,
+                    report_id TEXT NOT NULL REFERENCES reports(report_id),
+                    teacher_id TEXT NOT NULL,
+                    outcome TEXT NOT NULL,
+                    rationale TEXT NOT NULL,
+                    created_at TEXT NOT NULL
                 );
                 """
             )
@@ -581,6 +692,14 @@ class SQLiteLabStorage:
                     self._conn.execute("ROLLBACK")
                     raise AnalysisFailure(f"Задание {job_id!r} не найдено")
                 current = self._row_to_job(row)
+
+                existing_rep_row = self._conn.execute(
+                    "SELECT * FROM reports WHERE job_id = ?",
+                    (job_id,),
+                ).fetchone()
+                if existing_rep_row is not None and current.status == "succeeded":
+                    self._conn.execute("COMMIT")
+                    return current, self._row_to_report(existing_rep_row)
                 new_started = current.started_at if started_at is None else started_at
                 new_finished = current.finished_at if finished_at is None else finished_at
                 self._conn.execute(
@@ -629,6 +748,14 @@ class SQLiteLabStorage:
                     self._conn.execute("ROLLBACK")
                     raise AnalysisFailure(f"Задание {job_id!r} не найдено")
                 current = self._row_to_job(row)
+
+                existing_rep_row = self._conn.execute(
+                    "SELECT * FROM reports WHERE job_id = ?",
+                    (job_id,),
+                ).fetchone()
+                if existing_rep_row is not None and current.status == "succeeded":
+                    self._conn.execute("COMMIT")
+                    return current, self._row_to_report(existing_rep_row)
 
                 self._conn.execute(
                     """
@@ -746,3 +873,158 @@ class SQLiteLabStorage:
                 if self._conn.in_transaction:
                     self._conn.execute("ROLLBACK")
                 raise
+
+    def record_attempt(self, attempt: JobAttemptRecord) -> None:
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    """
+                    INSERT INTO job_attempts (
+                        job_id, attempt_no, status, duration_ms,
+                        error_code, error_message, analyzer_version,
+                        correlation_id, recorded_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        attempt.job_id,
+                        attempt.attempt_no,
+                        attempt.status,
+                        attempt.duration_ms,
+                        attempt.error_code,
+                        attempt.error_message,
+                        attempt.analyzer_version,
+                        attempt.correlation_id,
+                        attempt.recorded_at,
+                    ),
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+
+    def list_attempts(self, job_id: str | None = None) -> list[JobAttemptRecord]:
+        with self._lock:
+            if job_id is not None:
+                rows = self._conn.execute(
+                    "SELECT * FROM job_attempts WHERE job_id = ? ORDER BY seq ASC",
+                    (job_id,),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT * FROM job_attempts ORDER BY seq ASC"
+                ).fetchall()
+            return [
+                JobAttemptRecord(
+                    job_id=str(row["job_id"]),
+                    attempt_no=int(row["attempt_no"]),
+                    status=str(row["status"]),
+                    duration_ms=float(row["duration_ms"]),
+                    error_code=row["error_code"],
+                    error_message=row["error_message"],
+                    analyzer_version=str(row["analyzer_version"]),
+                    correlation_id=str(row["correlation_id"]),
+                    recorded_at=str(row["recorded_at"]),
+                )
+                for row in rows
+            ]
+
+    def find_succeeded_job(
+        self,
+        submission_id: str,
+        analyzer_id: str,
+        config_hash: str,
+    ) -> AnalysisJob | None:
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT * FROM jobs
+                WHERE submission_id = ? AND analyzer_id = ? AND config_hash = ?
+                  AND status = 'succeeded'
+                ORDER BY seq ASC
+                LIMIT 1
+                """,
+                (submission_id, analyzer_id, config_hash),
+            ).fetchone()
+            return self._row_to_job(row) if row is not None else None
+
+    def add_teacher_decision(self, decision: TeacherDecision) -> TeacherDecision:
+        validate_teacher_decision(decision)
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                rep_row = self._conn.execute(
+                    "SELECT 1 FROM reports WHERE report_id = ?",
+                    (decision.report_id,),
+                ).fetchone()
+                if rep_row is None:
+                    self._conn.execute("ROLLBACK")
+                    raise AnalysisFailure(f"Отчёт {decision.report_id!r} не найден")
+                self._conn.execute(
+                    """
+                    INSERT INTO teacher_decisions (
+                        decision_id, report_id, teacher_id, outcome, rationale, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        decision.decision_id,
+                        decision.report_id,
+                        decision.teacher_id,
+                        decision.outcome,
+                        decision.rationale,
+                        decision.created_at,
+                    ),
+                )
+                self._conn.execute("COMMIT")
+                return decision
+            except (AnalysisFailure, SubmissionError):
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+            except Exception:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+
+    def list_teacher_decisions(self, report_id: str | None = None) -> list[TeacherDecision]:
+        with self._lock:
+            if report_id is not None:
+                rows = self._conn.execute(
+                    "SELECT * FROM teacher_decisions WHERE report_id = ? ORDER BY seq ASC",
+                    (report_id,),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT * FROM teacher_decisions ORDER BY seq ASC"
+                ).fetchall()
+            return [
+                TeacherDecision(
+                    decision_id=str(row["decision_id"]),
+                    report_id=str(row["report_id"]),
+                    teacher_id=str(row["teacher_id"]),
+                    outcome=row["outcome"],
+                    rationale=str(row["rationale"]),
+                    created_at=str(row["created_at"]),
+                )
+                for row in rows
+            ]
+
+    def backup_to(self, destination: Path | str) -> Path:
+        dst_path = Path(destination)
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock:
+            with sqlite3.connect(str(dst_path)) as dst_conn:
+                self._conn.backup(dst_conn)
+        return dst_path
+
+
+def restore_sqlite_backup(backup_path: Path | str, target_db: Path | str) -> Path:
+    src = Path(backup_path)
+    dst = Path(target_db)
+    if not src.exists():
+        raise FileNotFoundError(f"Файл резервной копии не найден: {src}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(str(src)) as src_conn, sqlite3.connect(str(dst)) as dst_conn:
+        src_conn.backup(dst_conn)
+    return dst

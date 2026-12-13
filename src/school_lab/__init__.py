@@ -9,7 +9,14 @@ from school_lab.analyzers import (
     template_ranges,
     validate_report,
 )
-from school_lab.errors import AnalysisFailure, QueueFullError, SubmissionError
+from school_lab.errors import (
+    AnalysisFailure,
+    PermanentError,
+    QueueFullError,
+    SubmissionError,
+    TransientError,
+    is_transient_error,
+)
 from school_lab.executor import (
     BoundedJobExecutor,
     ControllableAnalyzer,
@@ -43,19 +50,33 @@ from school_lab.models import (
     AnalysisJob,
     AnalysisReport,
     Assignment,
+    DecisionOutcome,
     Evidence,
     Finding,
     ImportSummary,
+    JobAttemptRecord,
     JobStatus,
     SourceRecord,
     Submission,
     SubmissionLookup,
+    TeacherDecision,
 )
 from school_lab.parsing import (
     decode_json,
     load_assignments,
     parse_assignment,
     parse_submission,
+)
+from school_lab.reliability import (
+    PipelineRunResult,
+    ReliablePipelineRunner,
+    RetryPolicy,
+    SimulatedCrashError,
+    StructuredEventLogger,
+    build_diagnostic_report,
+    build_student_feedback,
+    record_teacher_decision,
+    redact_sensitive,
 )
 from school_lab.repositories import InMemorySubmissionRepository, SubmissionRepository
 from school_lab.services import AnalysisService, SubmissionService, import_source
@@ -67,7 +88,12 @@ from school_lab.similarity import (
     jaccard_similarity,
 )
 from school_lab.sources import InMemorySource, JSONLSource, SubmissionSource
-from school_lab.storage import InMemoryLabStorage, LabStorage, SQLiteLabStorage
+from school_lab.storage import (
+    InMemoryLabStorage,
+    LabStorage,
+    SQLiteLabStorage,
+    restore_sqlite_backup,
+)
 
 __all__ = [
     "AIDeclaration",
@@ -84,6 +110,7 @@ __all__ = [
     "BoundedJobExecutor",
     "ConfusionMatrix",
     "ControllableAnalyzer",
+    "DecisionOutcome",
     "EvaluationErrorCase",
     "Evidence",
     "Finding",
@@ -92,17 +119,24 @@ __all__ = [
     "InMemorySource",
     "InMemorySubmissionRepository",
     "JSONLSource",
+    "JobAttemptRecord",
     "JobStatus",
     "LabStorage",
     "LabeledPair",
     "LengthAnalyzer",
     "MethodEvaluation",
+    "PermanentError",
+    "PipelineRunResult",
     "QueueFullError",
+    "ReliablePipelineRunner",
+    "RetryPolicy",
     "SQLiteLabStorage",
     "SimilarityAnalyzer",
     "SimilarityIndex",
     "SimilarityPair",
+    "SimulatedCrashError",
     "SourceRecord",
+    "StructuredEventLogger",
     "Submission",
     "SubmissionError",
     "SubmissionFeatures",
@@ -110,9 +144,13 @@ __all__ = [
     "SubmissionRepository",
     "SubmissionService",
     "SubmissionSource",
+    "TeacherDecision",
     "TemplateAnalyzer",
     "TokenFeatureSet",
+    "TransientError",
     "build_default_registry",
+    "build_diagnostic_report",
+    "build_student_feedback",
     "canonical_json",
     "check_family_leakage",
     "compare_features",
@@ -123,6 +161,7 @@ __all__ = [
     "extract_submission_features",
     "extract_token_features",
     "import_source",
+    "is_transient_error",
     "jaccard_similarity",
     "load_assignments",
     "load_labeled_pairs",
@@ -130,6 +169,9 @@ __all__ = [
     "nonempty_line_numbers",
     "parse_assignment",
     "parse_submission",
+    "record_teacher_decision",
+    "redact_sensitive",
+    "restore_sqlite_backup",
     "run_batch_jobs",
     "select_threshold",
     "stable_hash",

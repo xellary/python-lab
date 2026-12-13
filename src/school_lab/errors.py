@@ -24,3 +24,15 @@ class AnalysisFailure(Exception):
 
 class QueueFullError(AnalysisFailure):
     """Raised when the bounded job queue reaches queue_limit."""
+
+
+class PermanentError(AnalysisFailure):
+    """Non-retryable error (invalid input, unsupported code, contract violation)."""
+
+
+class TransientError(AnalysisFailure):
+    """Retryable error (temporary unavailability, timeout, transient lock)."""
+
+
+def is_transient_error(exc: Exception) -> bool:
+    return isinstance(exc, (TransientError, TimeoutError))

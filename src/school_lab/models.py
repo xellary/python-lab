@@ -133,6 +133,32 @@ class AnalysisJob:
 
 
 @dataclass(frozen=True, slots=True)
+class JobAttemptRecord:
+    job_id: str
+    attempt_no: int
+    status: str
+    duration_ms: float
+    error_code: str | None
+    error_message: str | None
+    analyzer_version: str
+    correlation_id: str
+    recorded_at: str
+
+
+DecisionOutcome = Literal["no_issue", "needs_clarification", "policy_violation"]
+
+
+@dataclass(frozen=True, slots=True)
+class TeacherDecision:
+    decision_id: str
+    report_id: str
+    teacher_id: str
+    outcome: DecisionOutcome
+    rationale: str
+    created_at: str
+
+
+@dataclass(frozen=True, slots=True)
 class AnalysisContext:
     """Immutable execution context passed to analyzers."""
 
